@@ -1,0 +1,408 @@
+{
+  "name": "jira_confluence_integration",
+  "display_name": "Jira-Confluence Integration Workflow",
+  "description": "Create a Jira issue for a feature, create a Confluence page for requirements documentation, link the Confluence page to the Jira issue, and add team comments in both systems.",
+  "difficulty": "advanced",
+  "category": "cross-product",
+  "user_story": "As a product manager, I want to document requirements in Confluence and link them to Jira issues so that my team has all context in one place.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The Jira project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_jira_project.key"
+    },
+    {
+      "name": "feature_name",
+      "description": "Name of the feature",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "User Profile Dashboard",
+        "Payment Integration",
+        "Analytics Dashboard"
+      ]
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_jira_project",
+      "name": "Create Jira project",
+      "description": "Creates a Jira project",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "FEAT{{uuid}}",
+        "name": "Features {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_jira_issue",
+      "name": "Create Jira Feature Issue",
+      "description": "Create a Jira story for the new feature",
+      "intent": "Track the feature development in Jira",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{feature_name}}",
+          "issuetype": {
+            "name": "Story"
+          },
+          "description": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Feature requirements to be documented. Please review before development."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_jira_project.key"
+        },
+        {
+          "name": "feature_name",
+          "description": "The feature name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=project={{project_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "add_requirements_comment",
+      "name": "Add Requirements Documentation",
+      "description": "Add detailed requirements as a comment to the Jira issue",
+      "intent": "Document detailed requirements in Jira using comments",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/comment"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+      "parameters": {
+        "body": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Requirements for {{feature_name}}"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Detailed requirements:"
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "User interface requirements"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Backend integration requirements"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Testing and validation requirements"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The Jira issue key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_jira_issue.key"
+        },
+        {
+          "name": "feature_name",
+          "description": "The feature name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [
+        "create_jira_issue"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 2.5,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "link_external_documentation",
+      "name": "Link External Documentation to Jira Issue",
+      "description": "Add a remote link from Jira issue to external documentation",
+      "intent": "Connect the Jira issue to its requirements documentation",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/remotelink"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/remotelink",
+      "parameters": {
+        "object": {
+          "url": "https://docs.example.com/requirements/{{feature_name}}",
+          "title": "Requirements Documentation"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The Jira issue key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_jira_issue.key"
+        },
+        {
+          "name": "feature_name",
+          "description": "The feature name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [
+        "add_requirements_comment"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}/remotelink",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "[0].object.title": "Requirements Documentation"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    },
+    {
+      "id": "add_jira_comment",
+      "name": "Add Comment in Jira",
+      "description": "Add a comment in Jira referencing the requirements documentation",
+      "intent": "Notify team about the requirements documentation",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/comment"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+      "parameters": {
+        "body": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Requirements documented in comments above. External documentation linked. Please review before development."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The Jira issue key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_jira_issue.key"
+        }
+      ],
+      "dependencies": [
+        "link_external_documentation"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 2
+        }
+      },
+      "reward_on_success": 1.0,
+      "penalty_on_failure": -0.2
+    },
+    {
+      "id": "add_followup_comment",
+      "name": "Add Follow-up Comment in Jira",
+      "description": "Add a follow-up comment in Jira issue",
+      "intent": "Add context in the Jira issue for tracking",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/comment"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+      "parameters": {
+        "body": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Issue {{issue_key}} created for tracking {{feature_name}}. All requirements and documentation are linked and documented in comments."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The Jira issue key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_jira_issue.key"
+        },
+        {
+          "name": "feature_name",
+          "description": "The feature name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [
+        "add_jira_comment"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 3
+        }
+      },
+      "reward_on_success": 1.0,
+      "penalty_on_failure": -0.2
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 12.0,
+    "failure_penalty": -2.5,
+    "step_penalty": -0.03,
+    "progress_rewards": {
+      "create_jira_issue": 2.0,
+      "add_requirements_comment": 2.5,
+      "link_external_documentation": 2.0,
+      "add_jira_comment": 1.0,
+      "add_followup_comment": 1.0
+    }
+  },
+  "success_criteria": "Jira issue exists, requirements are documented in comments, external documentation is linked, and issue has multiple comments"
+}

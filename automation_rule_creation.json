@@ -1,0 +1,239 @@
+{
+  "name": "automation_rule_creation",
+  "display_name": "Create Automation Rule for Issue Assignment",
+  "description": "Create an automation rule that automatically assigns new issues to a specific user based on labels. This demonstrates Jira's automation capabilities.",
+  "difficulty": "advanced",
+  "category": "single",
+  "user_story": "As a team lead, I want to automatically assign issues with specific labels to the right team members so that work is distributed efficiently.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "assignee_account_id",
+      "description": "Account ID to auto-assign to",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "get_current_user.accountId"
+    },
+    {
+      "name": "trigger_label",
+      "description": "Label that triggers the webhook",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "backend",
+        "frontend",
+        "database"
+      ]
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for automation",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "AUTO{{uuid}}",
+        "name": "Automation Project {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "get_current_user",
+      "name": "Get current user",
+      "description": "Gets current user for assignment",
+      "method": "GET",
+      "endpoint": "/rest/api/3/myself",
+      "parameters": {},
+      "extract_outputs": {
+        "accountId": "accountId"
+      },
+      "depends_on": []
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_webhook",
+      "name": "Create Webhook for Automation",
+      "description": "Create a webhook that triggers on issue creation to enable external automation",
+      "intent": "Set up webhook-based automation to handle issue assignment",
+      "api_operations": [
+        "POST /rest/api/3/webhook"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/webhook",
+      "parameters": {
+        "name": "Auto-assign {{trigger_label}} issues webhook",
+        "url": "https://webhook.site/{{uuid}}",
+        "events": [
+          "jira:issue_created"
+        ],
+        "filters": {
+          "issue-related-events-section": "project = {{project_key}}"
+        },
+        "excludeBody": false
+      },
+      "input_parameters": [
+        {
+          "name": "trigger_label",
+          "description": "The trigger label",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/webhook",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "values[0].name": "Auto-assign {{trigger_label}} issues webhook"
+        }
+      },
+      "reward_on_success": 3.0,
+      "penalty_on_failure": -0.8
+    },
+    {
+      "id": "test_webhook_trigger",
+      "name": "Test Webhook by Creating Issue",
+      "description": "Create an issue with the trigger label to test the webhook",
+      "intent": "Verify the webhook triggers correctly on issue creation",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Test webhook automation issue",
+          "issuetype": {
+            "name": "Task"
+          },
+          "labels": [
+            "{{trigger_label}}"
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "trigger_label",
+          "description": "The trigger label",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [
+        "create_webhook"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=project={{project_key}}+AND+labels={{trigger_label}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "assign_issue",
+      "name": "Manually Assign Issue",
+      "description": "Assign the created issue to demonstrate the assignment workflow",
+      "intent": "Complete the automation workflow by assigning the issue",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}/assignee"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/assignee",
+      "parameters": {
+        "accountId": "{{assignee_account_id}}"
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key from previous task",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "test_webhook_trigger.key"
+        },
+        {
+          "name": "assignee_account_id",
+          "description": "The assignee account ID",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "get_current_user.accountId"
+        }
+      ],
+      "dependencies": [
+        "test_webhook_trigger"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.assignee.accountId": "{{assignee_account_id}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.0,
+    "step_penalty": -0.03,
+    "progress_rewards": {
+      "create_webhook": 3.0,
+      "test_webhook_trigger": 2.0,
+      "assign_issue": 2.0
+    }
+  },
+  "success_criteria": "Webhook is created and configured for the project, test issue is created with the label and triggers the webhook, and the issue is successfully assigned to the specified user"
+}

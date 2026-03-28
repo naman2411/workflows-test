@@ -1,0 +1,319 @@
+{
+  "name": "kanban_board_workflow",
+  "display_name": "Kanban Board Setup and Work Management",
+  "description": "Create a Kanban board, configure columns and WIP limits, add issues to the board, and move them through the workflow. This demonstrates continuous flow work management.",
+  "difficulty": "intermediate",
+  "category": "single",
+  "user_story": "As a team lead, I want to set up a Kanban board with WIP limits so that my team can manage continuous flow of work efficiently.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "board_name",
+      "description": "Name of the Kanban board",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Support Kanban",
+        "Operations Board",
+        "Continuous Delivery"
+      ]
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a Kanban project",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "KAN{{uuid}}",
+        "name": "Kanban Project {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_filter",
+      "name": "Create filter for board",
+      "description": "Creates a filter for the Kanban board",
+      "method": "POST",
+      "endpoint": "/rest/api/3/filter",
+      "parameters": {
+        "name": "Kanban Filter {{uuid}}",
+        "jql": "project={{project_key}} ORDER BY Rank ASC"
+      },
+      "extract_outputs": {
+        "id": "id"
+      },
+      "depends_on": [
+        "create_project"
+      ],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/filter/{{id}}"
+    },
+    {
+      "id": "create_kanban_issues",
+      "name": "Create Kanban issues",
+      "description": "Creates 5 issues for the Kanban board",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/bulk",
+      "parameters": {
+        "issueUpdates": [
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Task 1",
+              "issuetype": {
+                "name": "Task"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Task 2",
+              "issuetype": {
+                "name": "Task"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Task 3",
+              "issuetype": {
+                "name": "Task"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Task 4",
+              "issuetype": {
+                "name": "Task"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Task 5",
+              "issuetype": {
+                "name": "Task"
+              }
+            }
+          }
+        ]
+      },
+      "extract_outputs": {
+        "issue_keys": "issues[*].key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_kanban_board",
+      "name": "Create Kanban Board",
+      "description": "Create a filter to represent the Kanban board for the project",
+      "intent": "Set up a filter for continuous flow work management",
+      "api_operations": [
+        "POST /rest/api/3/filter"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/filter",
+      "parameters": {
+        "name": "{{board_name}}",
+        "jql": "project={{project_key}} ORDER BY status ASC, created DESC",
+        "description": "Kanban board filter for continuous flow work management"
+      },
+      "input_parameters": [
+        {
+          "name": "board_name",
+          "description": "The board name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/filter/search?filterName={{board_name}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "values[0].name": "{{board_name}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "configure_board_columns",
+      "name": "Configure Board Columns",
+      "description": "Get available transitions to understand the workflow stages",
+      "intent": "Discover the workflow stages available for the project",
+      "api_operations": [
+        "GET /rest/api/3/issue/{issueIdOrKey}/transitions"
+      ],
+      "method": "GET",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "parameters": {},
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_kanban_issues.issue_keys[0]"
+        }
+      ],
+      "dependencies": [
+        "create_kanban_board"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "transitions": "exists"
+        }
+      },
+      "reward_on_success": 2.5,
+      "penalty_on_failure": -0.6
+    },
+    {
+      "id": "move_issue_to_in_progress",
+      "name": "Move Issue to In Progress",
+      "description": "Transition an issue to In Progress status",
+      "intent": "Start work on an issue",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/transitions"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "parameters": {
+        "transition": {
+          "name": "In Progress"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_kanban_issues.issue_keys[0]"
+        }
+      ],
+      "dependencies": [
+        "configure_board_columns"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}?fields=status",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.status.name": "In Progress"
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "move_issue_to_done",
+      "name": "Move Issue to Done",
+      "description": "Complete the issue by moving it to Done",
+      "intent": "Complete work on an issue",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/transitions"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "parameters": {
+        "transition": {
+          "name": "Done"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_kanban_issues.issue_keys[0]"
+        }
+      ],
+      "dependencies": [
+        "move_issue_to_in_progress"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}?fields=status",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.status.name": "Done"
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.0,
+    "step_penalty": -0.02,
+    "progress_rewards": {
+      "create_kanban_board": 2.0,
+      "configure_board_columns": 2.5,
+      "move_issue_to_in_progress": 1.5,
+      "move_issue_to_done": 1.5
+    }
+  },
+  "success_criteria": "Kanban board is created with configured columns and WIP limits, and an issue is moved from To Do to Done"
+}

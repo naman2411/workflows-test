@@ -1,0 +1,349 @@
+{
+  "name": "sprint_planning_workflow",
+  "display_name": "Sprint Planning and Execution",
+  "description": "Create a sprint, add issues from the backlog, start the sprint, and track progress. This simulates a complete Scrum sprint cycle.",
+  "difficulty": "intermediate",
+  "category": "single",
+  "user_story": "As a Scrum Master, I want to plan and start a sprint with selected backlog items so that my team can work in focused iterations.",
+  "input_parameters": [
+    {
+      "name": "sprint_name",
+      "description": "Name of the sprint",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Sprint 1",
+        "Sprint 2024-Q1",
+        "Release 1.0 Sprint"
+      ]
+    },
+    {
+      "name": "issue_keys",
+      "description": "List of issue keys to add to sprint",
+      "type": "array",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_backlog_issues.keys"
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a Scrum project",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "SCRUM{{uuid}}",
+        "name": "Scrum Project {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_sprint_label",
+      "name": "Create sprint label",
+      "description": "Creates a label to represent the sprint",
+      "method": "GET",
+      "endpoint": "/rest/api/3/label",
+      "parameters": {},
+      "extract_outputs": {
+        "sprint_label": "sprint_{{uuid}}"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_backlog_issues",
+      "name": "Create backlog issues",
+      "description": "Creates 3 issues in the backlog",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/bulk",
+      "parameters": {
+        "issueUpdates": [
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Backlog item 1",
+              "issuetype": {
+                "name": "Story"
+              },
+              "labels": [
+                "backlog"
+              ]
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Backlog item 2",
+              "issuetype": {
+                "name": "Story"
+              },
+              "labels": [
+                "backlog"
+              ]
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Backlog item 3",
+              "issuetype": {
+                "name": "Story"
+              },
+              "labels": [
+                "backlog"
+              ]
+            }
+          }
+        ]
+      },
+      "extract_outputs": {
+        "keys": "issues[*].key",
+        "issue_ids": "issues[*].id"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_sprint",
+      "name": "Create Sprint",
+      "description": "Create a new sprint by creating a version to represent it",
+      "intent": "Initialize a new sprint for the team using a version",
+      "api_operations": [
+        "POST /rest/api/3/version"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/version",
+      "parameters": {
+        "name": "{{sprint_name}}",
+        "projectId": "{{project_id}}",
+        "description": "Sprint version for tracking sprint work"
+      },
+      "input_parameters": [
+        {
+          "name": "sprint_name",
+          "description": "The sprint name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "project_id",
+          "description": "The project ID",
+          "type": "integer",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.project_id"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/version/{{version_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "name": "{{sprint_name}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "add_issues_to_sprint",
+      "name": "Add Issues to Sprint",
+      "description": "Move issues from backlog to the sprint by updating labels and version",
+      "intent": "Populate the sprint with work items",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}",
+      "parameters": {
+        "fields": {
+          "labels": [
+            "{{sprint_label}}",
+            "in-sprint"
+          ],
+          "fixVersions": [
+            {
+              "id": "{{version_id}}"
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key to add",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_backlog_issues.keys[0]"
+        },
+        {
+          "name": "version_id",
+          "description": "The version ID from previous task",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_sprint.id"
+        },
+        {
+          "name": "sprint_label",
+          "description": "The sprint label",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_sprint_label.sprint_label"
+        }
+      ],
+      "dependencies": [
+        "create_sprint"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.labels": [
+            "in-sprint"
+          ]
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    },
+    {
+      "id": "start_sprint",
+      "name": "Start Sprint",
+      "description": "Activate the sprint by releasing the version and transitioning issues",
+      "intent": "Start the sprint so the team can begin working",
+      "api_operations": [
+        "PUT /rest/api/3/version/{id}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/version/{{version_id}}",
+      "parameters": {
+        "released": false,
+        "startDate": "{{current_date}}",
+        "description": "Active sprint - {{sprint_name}}"
+      },
+      "input_parameters": [
+        {
+          "name": "version_id",
+          "description": "The version ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_sprint.id"
+        },
+        {
+          "name": "sprint_name",
+          "description": "The sprint name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "current_date",
+          "description": "Current date",
+          "type": "string",
+          "required": true,
+          "source": "system"
+        }
+      ],
+      "dependencies": [
+        "add_issues_to_sprint"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/version/{{version_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "startDate": "{{current_date}}"
+        }
+      },
+      "reward_on_success": 3.0,
+      "penalty_on_failure": -0.6
+    },
+    {
+      "id": "verify_sprint_issues",
+      "name": "Verify Sprint Issues",
+      "description": "Search for issues in the sprint using JQL",
+      "intent": "Confirm all issues are properly assigned to the sprint",
+      "api_operations": [
+        "GET /rest/api/3/search"
+      ],
+      "method": "GET",
+      "endpoint": "/rest/api/3/search",
+      "parameters": {
+        "jql": "fixVersion = {{version_id}} AND labels = in-sprint",
+        "fields": [
+          "key",
+          "summary",
+          "labels"
+        ]
+      },
+      "input_parameters": [
+        {
+          "name": "version_id",
+          "description": "The version ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_sprint.id"
+        }
+      ],
+      "dependencies": [
+        "start_sprint"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 1.0,
+      "penalty_on_failure": -0.3
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.0,
+    "step_penalty": -0.02,
+    "progress_rewards": {
+      "create_sprint": 2.0,
+      "add_issues_to_sprint": 2.0,
+      "start_sprint": 3.0,
+      "verify_sprint_issues": 1.0
+    }
+  },
+  "success_criteria": "Sprint version is created with start date, issues are labeled and assigned to the version, and can be queried via JQL"
+}

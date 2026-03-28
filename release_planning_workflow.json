@@ -1,0 +1,368 @@
+{
+  "name": "release_planning_workflow",
+  "display_name": "Release Planning and Version Management",
+  "description": "Create a release version, assign multiple issues to it, set fix versions, create a release notes page, and mark the version as released. This simulates a complete release management cycle.",
+  "difficulty": "advanced",
+  "category": "single",
+  "user_story": "As a release manager, I want to plan a release by grouping issues into a version and tracking them to completion so that I can ship on schedule.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "version_name",
+      "description": "Name of the release version",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "v1.0.0",
+        "v2.1.0",
+        "Release 2024-Q1"
+      ]
+    },
+    {
+      "name": "release_date",
+      "description": "Planned release date",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "pattern": "YYYY-MM-DD"
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for release management",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "REL{{uuid}}",
+        "name": "Release Project {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_release_issues",
+      "name": "Create release issues",
+      "description": "Creates 5 issues for the release",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/bulk",
+      "parameters": {
+        "issueUpdates": [
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Feature A",
+              "issuetype": {
+                "name": "Story"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Feature B",
+              "issuetype": {
+                "name": "Story"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Bug Fix C",
+              "issuetype": {
+                "name": "Bug"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Feature D",
+              "issuetype": {
+                "name": "Story"
+              }
+            }
+          },
+          {
+            "fields": {
+              "project": {
+                "key": "{{project_key}}"
+              },
+              "summary": "Bug Fix E",
+              "issuetype": {
+                "name": "Bug"
+              }
+            }
+          }
+        ]
+      },
+      "extract_outputs": {
+        "issue_keys": "issues[*].key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_version",
+      "name": "Create Release Version",
+      "description": "Create a new version for the release",
+      "intent": "Define a release version to group related work",
+      "api_operations": [
+        "POST /rest/api/3/version"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/version",
+      "parameters": {
+        "name": "{{version_name}}",
+        "projectId": "{{project_id}}",
+        "releaseDate": "{{release_date}}",
+        "released": false
+      },
+      "input_parameters": [
+        {
+          "name": "version_name",
+          "description": "The version name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "project_id",
+          "description": "The project ID",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.project_id"
+        },
+        {
+          "name": "release_date",
+          "description": "The release date",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/project/{{project_key}}/versions",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "[0].name": "{{version_name}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "assign_issues_to_version",
+      "name": "Assign Issues to Version",
+      "description": "Set fix version for all release issues",
+      "intent": "Group issues under the release version",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}",
+      "parameters": {
+        "fields": {
+          "fixVersions": [
+            {
+              "name": "{{version_name}}"
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key (iterate over all)",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_release_issues.issue_keys"
+        },
+        {
+          "name": "version_name",
+          "description": "The version name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [
+        "create_version"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=project={{project_key}}+AND+fixVersion={{version_name}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 5
+        }
+      },
+      "reward_on_success": 2.5,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "transition_issues_to_done",
+      "name": "Transition Issues to Done",
+      "description": "Mark all issues as Done to simulate completion",
+      "intent": "Complete all work items for the release",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/transitions"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "parameters": {
+        "transition": {
+          "id": "31"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key (iterate over all)",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_release_issues.issue_keys"
+        }
+      ],
+      "dependencies": [
+        "assign_issues_to_version"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=project={{project_key}}+AND+status=Done",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 5
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    },
+    {
+      "id": "generate_release_notes",
+      "name": "Generate Release Notes",
+      "description": "Create a comment with release notes on the version",
+      "intent": "Document what's included in the release",
+      "api_operations": [
+        "PUT /rest/api/3/version/{id}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/version/{{version_id}}",
+      "parameters": {
+        "description": "Release includes 3 new features and 2 bug fixes. All issues completed and tested."
+      },
+      "input_parameters": [
+        {
+          "name": "version_id",
+          "description": "The version ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_version.id"
+        }
+      ],
+      "dependencies": [
+        "transition_issues_to_done"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/version/{{version_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "description": "Release includes 3 new features and 2 bug fixes. All issues completed and tested."
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "mark_version_released",
+      "name": "Mark Version as Released",
+      "description": "Mark the version as released",
+      "intent": "Finalize the release",
+      "api_operations": [
+        "PUT /rest/api/3/version/{id}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/version/{{version_id}}",
+      "parameters": {
+        "released": true
+      },
+      "input_parameters": [
+        {
+          "name": "version_id",
+          "description": "The version ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_version.id"
+        }
+      ],
+      "dependencies": [
+        "generate_release_notes"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/version/{{version_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "released": true
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 12.0,
+    "failure_penalty": -3.0,
+    "step_penalty": -0.03,
+    "progress_rewards": {
+      "create_version": 2.0,
+      "assign_issues_to_version": 2.5,
+      "transition_issues_to_done": 2.0,
+      "generate_release_notes": 1.5,
+      "mark_version_released": 2.0
+    }
+  },
+  "success_criteria": "Version is created, 5 issues are assigned to it, all issues are Done, release notes are added, and version is marked as released"
+}

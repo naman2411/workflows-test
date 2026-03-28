@@ -1,0 +1,380 @@
+{
+  "name": "bug_triage_workflow",
+  "display_name": "Bug Triage and Assignment",
+  "description": "Triage a newly reported bug by setting priority, assigning to the right team member, linking to related issues, and adding labels. This simulates a support team's bug handling process.",
+  "difficulty": "intermediate",
+  "category": "single",
+  "user_story": "As a support engineer, I want to triage incoming bugs by setting priority, assigning them, and linking related issues so that they get resolved efficiently.",
+  "input_parameters": [
+    {
+      "name": "bug_key",
+      "description": "The bug issue key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_bug.key"
+    },
+    {
+      "name": "assignee_account_id",
+      "description": "Account ID of the developer to assign",
+      "type": "string",
+      "required": true,
+      "source": "user"
+    },
+    {
+      "name": "related_issue_key",
+      "description": "Related issue to link",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_related_issue.key"
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for bug tracking",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "BUG{{uuid}}",
+        "name": "Bug Tracking {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_bug",
+      "name": "Create bug issue",
+      "description": "Creates a bug to be triaged",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Critical bug in login flow {{uuid}}",
+          "issuetype": {
+            "name": "Bug"
+          },
+          "description": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Users cannot log in with SSO"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "extract_outputs": {
+        "key": "key",
+        "id": "id"
+      },
+      "depends_on": [
+        "create_project"
+      ],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/issue/{{key}}"
+    },
+    {
+      "id": "create_related_issue",
+      "name": "Create related issue",
+      "description": "Creates a related issue to link to the bug",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Implement SSO authentication",
+          "issuetype": {
+            "name": "Story"
+          }
+        }
+      },
+      "extract_outputs": {
+        "key": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/issue/{{key}}"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "set_priority",
+      "name": "Set Bug Priority",
+      "description": "Set the bug priority to High",
+      "intent": "Prioritize the bug for quick resolution",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{bug_key}}",
+      "parameters": {
+        "fields": {
+          "priority": {
+            "name": "High"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "bug_key",
+          "description": "The bug key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_bug.key"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{bug_key}}?fields=priority",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.priority.name": "High"
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "assign_bug",
+      "name": "Assign Bug to Developer",
+      "description": "Assign the bug to a developer",
+      "intent": "Assign ownership for resolution",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{bug_key}}",
+      "parameters": {
+        "fields": {
+          "assignee": {
+            "accountId": "{{assignee_account_id}}"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "bug_key",
+          "description": "The bug key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_bug.key"
+        },
+        {
+          "name": "assignee_account_id",
+          "description": "The assignee account ID",
+          "type": "string",
+          "required": true,
+          "source": "user"
+        }
+      ],
+      "dependencies": [
+        "set_priority"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{bug_key}}?fields=assignee",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.assignee.accountId": "{{assignee_account_id}}"
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "add_labels",
+      "name": "Add Labels to Bug",
+      "description": "Add 'security' and 'authentication' labels",
+      "intent": "Categorize the bug for filtering and reporting",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{bug_key}}",
+      "parameters": {
+        "fields": {
+          "labels": [
+            "security",
+            "authentication"
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "bug_key",
+          "description": "The bug key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_bug.key"
+        }
+      ],
+      "dependencies": [
+        "assign_bug"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{bug_key}}?fields=labels",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.labels": [
+            "security",
+            "authentication"
+          ]
+        }
+      },
+      "reward_on_success": 1.0,
+      "penalty_on_failure": -0.2
+    },
+    {
+      "id": "link_related_issue",
+      "name": "Link Related Issue",
+      "description": "Link the bug to a related story",
+      "intent": "Show the relationship between the bug and related work",
+      "api_operations": [
+        "POST /rest/api/3/issueLink"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issueLink",
+      "parameters": {
+        "type": {
+          "name": "Relates"
+        },
+        "inwardIssue": {
+          "key": "{{bug_key}}"
+        },
+        "outwardIssue": {
+          "key": "{{related_issue_key}}"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "bug_key",
+          "description": "The bug key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_bug.key"
+        },
+        {
+          "name": "related_issue_key",
+          "description": "The related issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_related_issue.key"
+        }
+      ],
+      "dependencies": [
+        "add_labels"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{bug_key}}?fields=issuelinks",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.issuelinks[0].outwardIssue.key": "{{related_issue_key}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    },
+    {
+      "id": "add_comment",
+      "name": "Add Triage Comment",
+      "description": "Add a comment documenting the triage decision",
+      "intent": "Document the triage process for team visibility",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/comment"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{bug_key}}/comment",
+      "parameters": {
+        "body": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Bug triaged: High priority, assigned to developer. Related to SSO implementation story."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "bug_key",
+          "description": "The bug key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_bug.key"
+        }
+      ],
+      "dependencies": [
+        "link_related_issue"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{bug_key}}/comment",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 1.0,
+      "penalty_on_failure": -0.2
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.0,
+    "step_penalty": -0.02,
+    "progress_rewards": {
+      "set_priority": 1.5,
+      "assign_bug": 1.5,
+      "add_labels": 1.0,
+      "link_related_issue": 2.0,
+      "add_comment": 1.0
+    }
+  },
+  "success_criteria": "Bug has High priority, is assigned, has 2 labels, is linked to related issue, and has a comment"
+}

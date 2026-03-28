@@ -1,0 +1,240 @@
+{
+  "name": "custom_field_workflow",
+  "display_name": "Custom Field Creation and Usage",
+  "description": "Create custom fields for tracking additional metadata (e.g., 'Customer Impact', 'Estimated Revenue'), add them to issue screens, and populate them on issues. This demonstrates field customization.",
+  "difficulty": "advanced",
+  "category": "single",
+  "user_story": "As an admin, I want to create custom fields to track business-specific data on issues so that we can report on metrics unique to our organization.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "field_name",
+      "description": "Name of the custom field",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Customer Impact",
+        "Estimated Revenue",
+        "Business Priority"
+      ]
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for custom fields",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "CUST{{uuid}}",
+        "name": "Custom Fields Project {{uuid}}",
+        "projectTypeKey": "business",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_test_issue",
+      "name": "Create test issue",
+      "description": "Creates an issue to populate with custom field data",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Test issue for custom fields",
+          "issuetype": {
+            "name": "Task"
+          }
+        }
+      },
+      "extract_outputs": {
+        "key": "key",
+        "id": "id"
+      },
+      "depends_on": [
+        "create_project"
+      ],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/issue/{{key}}"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_custom_field",
+      "name": "Create Custom Field",
+      "description": "Create a custom field for tracking business metrics",
+      "intent": "Add a custom field to capture additional data",
+      "api_operations": [
+        "POST /rest/api/3/field"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/field",
+      "parameters": {
+        "name": "{{field_name}}",
+        "description": "Custom field for {{field_name}}",
+        "type": "com.atlassian.jira.plugin.system.customfieldtypes:select",
+        "searcherKey": "com.atlassian.jira.plugin.system.customfieldtypes:selectsearcher"
+      },
+      "input_parameters": [
+        {
+          "name": "field_name",
+          "description": "The field name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/field",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "[?name=='{{field_name}}'].name": "{{field_name}}"
+        }
+      },
+      "reward_on_success": 3.0,
+      "penalty_on_failure": -0.8
+    },
+    {
+      "id": "add_field_options",
+      "name": "Add Options to Custom Field",
+      "description": "Add options to the custom select field",
+      "intent": "Configure the field with selectable values",
+      "api_operations": [
+        "POST /rest/api/3/field/{fieldId}/context/{contextId}/option"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/field/{{field_id}}/context/{{context_id}}/option",
+      "parameters": {
+        "options": [
+          {
+            "value": "Low"
+          },
+          {
+            "value": "Medium"
+          },
+          {
+            "value": "High"
+          },
+          {
+            "value": "Critical"
+          }
+        ]
+      },
+      "input_parameters": [
+        {
+          "name": "field_id",
+          "description": "The field ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_custom_field.id"
+        },
+        {
+          "name": "context_id",
+          "description": "The context ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_custom_field.contexts[0].id"
+        }
+      ],
+      "dependencies": [
+        "create_custom_field"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/field/{{field_id}}/context/{{context_id}}/option",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "values[0].value": "Low"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "update_issue_with_custom_field",
+      "name": "Update Issue with Custom Field Value",
+      "description": "Set the custom field value on an issue",
+      "intent": "Populate the custom field with data",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}",
+      "parameters": {
+        "fields": {
+          "{{field_id}}": {
+            "value": "High"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_test_issue.key"
+        },
+        {
+          "name": "field_id",
+          "description": "The field ID",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_custom_field.id"
+        }
+      ],
+      "dependencies": [
+        "add_field_options"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}?fields={{field_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.{{field_id}}.value": "High"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.5,
+    "step_penalty": -0.03,
+    "progress_rewards": {
+      "create_custom_field": 3.0,
+      "add_field_options": 2.0,
+      "update_issue_with_custom_field": 2.0
+    }
+  },
+  "success_criteria": "Custom field is created with 4 options, and an issue is updated with the field value set to 'High'"
+}

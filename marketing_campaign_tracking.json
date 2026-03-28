@@ -1,0 +1,444 @@
+{
+  "name": "marketing_campaign_tracking",
+  "display_name": "Marketing Campaign Tracking",
+  "description": "Set up a marketing campaign in Jira by creating an epic for the campaign, breaking it into tasks (content creation, design, launch), assigning team members, and tracking progress with custom fields and labels.",
+  "difficulty": "intermediate",
+  "category": "single",
+  "user_story": "As a marketing manager, I want to track a campaign from planning to launch so that I can coordinate my team and measure progress.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The marketing project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "campaign_name",
+      "description": "Name of the marketing campaign",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Q1 Product Launch",
+        "Summer Sale 2024",
+        "Brand Awareness Campaign"
+      ]
+    },
+    {
+      "name": "content_writer_id",
+      "description": "Account ID of content writer",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_content_writer.accountId"
+    },
+    {
+      "name": "designer_id",
+      "description": "Account ID of designer",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_designer.accountId"
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create marketing project",
+      "description": "Creates a marketing project",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "MKTG{{uuid}}",
+        "name": "Marketing {{uuid}}",
+        "projectTypeKey": "business",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_content_writer",
+      "name": "Create content writer user",
+      "description": "Creates a content writer team member",
+      "method": "POST",
+      "endpoint": "/rest/api/3/user",
+      "parameters": {
+        "emailAddress": "writer-{{uuid}}@example.com",
+        "displayName": "Content Writer"
+      },
+      "extract_outputs": {
+        "accountId": "accountId"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/user?accountId={{accountId}}"
+    },
+    {
+      "id": "create_designer",
+      "name": "Create designer user",
+      "description": "Creates a designer team member",
+      "method": "POST",
+      "endpoint": "/rest/api/3/user",
+      "parameters": {
+        "emailAddress": "designer-{{uuid}}@example.com",
+        "displayName": "Designer"
+      },
+      "extract_outputs": {
+        "accountId": "accountId"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/user?accountId={{accountId}}"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_campaign_epic",
+      "name": "Create Campaign Epic",
+      "description": "Create an epic to represent the entire campaign",
+      "intent": "Create a parent epic for organizing all campaign work",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{campaign_name}}",
+          "issuetype": {
+            "name": "Epic"
+          },
+          "labels": [
+            "campaign",
+            "marketing"
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "campaign_name",
+          "description": "The campaign name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=project={{project_key}}+AND+type=Epic",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    },
+    {
+      "id": "create_content_task",
+      "name": "Create Content Creation Task",
+      "description": "Create a task for content creation and assign to writer",
+      "intent": "Track content creation work",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Write campaign content and copy",
+          "issuetype": {
+            "name": "Task"
+          },
+          "parent": {
+            "key": "{{epic_key}}"
+          },
+          "assignee": {
+            "accountId": "{{content_writer_id}}"
+          },
+          "labels": [
+            "content"
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_key",
+          "description": "The epic key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_campaign_epic.key"
+        },
+        {
+          "name": "content_writer_id",
+          "description": "The content writer account ID",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_content_writer.accountId"
+        }
+      ],
+      "dependencies": [
+        "create_campaign_epic"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=parent={{epic_key}}+AND+assignee={{content_writer_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "create_design_task",
+      "name": "Create Design Task",
+      "description": "Create a task for design work and assign to designer",
+      "intent": "Track design work for the campaign",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Design campaign visuals and assets",
+          "issuetype": {
+            "name": "Task"
+          },
+          "parent": {
+            "key": "{{epic_key}}"
+          },
+          "assignee": {
+            "accountId": "{{designer_id}}"
+          },
+          "labels": [
+            "design"
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_key",
+          "description": "The epic key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_campaign_epic.key"
+        },
+        {
+          "name": "designer_id",
+          "description": "The designer account ID",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_designer.accountId"
+        }
+      ],
+      "dependencies": [
+        "create_campaign_epic"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=parent={{epic_key}}+AND+assignee={{designer_id}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "create_launch_task",
+      "name": "Create Launch Task",
+      "description": "Create a task for campaign launch",
+      "intent": "Track the campaign launch activity",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Launch campaign across channels",
+          "issuetype": {
+            "name": "Task"
+          },
+          "parent": {
+            "key": "{{epic_key}}"
+          },
+          "labels": [
+            "launch"
+          ],
+          "duedate": "{{launch_date}}"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_key",
+          "description": "The epic key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_campaign_epic.key"
+        },
+        {
+          "name": "launch_date",
+          "description": "The launch date",
+          "type": "string",
+          "required": true,
+          "source": "random",
+          "pattern": "YYYY-MM-DD"
+        }
+      ],
+      "dependencies": [
+        "create_campaign_epic"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=parent={{epic_key}}+AND+labels=launch",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "set_dependencies",
+      "name": "Set Task Dependencies",
+      "description": "Link design task to block launch task",
+      "intent": "Show that design must complete before launch",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{launch_task_key}}",
+      "parameters": {
+        "update": {
+          "issuelinks": [
+            {
+              "add": {
+                "type": {
+                  "name": "Blocks"
+                },
+                "inwardIssue": {
+                  "key": "{{design_task_key}}"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "design_task_key",
+          "description": "The design task key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_design_task.key"
+        },
+        {
+          "name": "launch_task_key",
+          "description": "The launch task key",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_launch_task.key"
+        }
+      ],
+      "dependencies": [
+        "create_design_task",
+        "create_launch_task"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{launch_task_key}}?fields=issuelinks",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.issuelinks[0].inwardIssue.key": "{{design_task_key}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.0,
+    "step_penalty": -0.02,
+    "progress_rewards": {
+      "create_campaign_epic": 2.0,
+      "create_content_task": 1.5,
+      "create_design_task": 1.5,
+      "create_launch_task": 1.5,
+      "set_dependencies": 2.0
+    }
+  },
+  "success_criteria": "Campaign epic exists with 3 child tasks (content, design, launch), tasks are assigned, and dependencies are set"
+}

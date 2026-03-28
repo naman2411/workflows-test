@@ -1,0 +1,193 @@
+{
+  "name": "assign_and_transition_issue",
+  "display_name": "Assign and Transition Issue",
+  "description": "Assign an existing issue to a team member and move it through the workflow from 'To Do' to 'In Progress'. This simulates picking up work from the backlog.",
+  "difficulty": "beginner",
+  "category": "single",
+  "user_story": "As a team member, I want to assign myself a task and mark it as in progress so that others know I'm working on it.",
+  "input_parameters": [
+    {
+      "name": "issue_key",
+      "description": "The issue key to assign and transition",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_issue.key"
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "get_current_user",
+      "name": "Get current user",
+      "description": "Gets the current authenticated user to use as assignee",
+      "method": "GET",
+      "endpoint": "/rest/api/3/myself",
+      "parameters": {},
+      "extract_outputs": {
+        "accountId": "accountId",
+        "displayName": "displayName"
+      },
+      "depends_on": []
+    },
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for the workflow",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "TEST{{uuid}}",
+        "name": "Test Project {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{accountId}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "project_key": "key"
+      },
+      "depends_on": [
+        "get_current_user"
+      ],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{project_key}}"
+    },
+    {
+      "id": "create_issue",
+      "name": "Create test issue",
+      "description": "Creates an issue to be assigned and transitioned",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Test issue for assignment {{uuid}}",
+          "issuetype": {
+            "name": "Task"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_id": "id",
+        "key": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/issue/{{key}}"
+    },
+    {
+      "id": "get_transitions",
+      "name": "Get available transitions",
+      "description": "Gets available transitions for the issue to find the correct transition ID",
+      "method": "GET",
+      "endpoint": "/rest/api/3/issue/{{key}}/transitions",
+      "parameters": {},
+      "extract_outputs": {
+        "transitions": "transitions"
+      },
+      "depends_on": [
+        "create_issue"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "assign_issue",
+      "name": "Assign Issue to User",
+      "description": "Assign the issue to the current user",
+      "intent": "Assign ownership of the task to a team member",
+      "api_operations": [
+        "PUT /rest/api/3/issue/{issueIdOrKey}/assignee"
+      ],
+      "method": "PUT",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/assignee",
+      "parameters": {
+        "accountId": "{{accountId}}"
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_issue.key"
+        },
+        {
+          "name": "accountId",
+          "description": "The assignee account ID",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "get_current_user.accountId"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}?fields=assignee",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.assignee.accountId": "{{accountId}}"
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "transition_to_in_progress",
+      "name": "Transition Issue to In Progress",
+      "description": "Move the issue to 'In Progress' status using available transitions",
+      "intent": "Update the issue status to reflect active work",
+      "api_operations": [
+        "POST /rest/api/3/issue/{issueIdOrKey}/transitions"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "parameters": {
+        "transition": {
+          "name": "In Progress"
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_key",
+          "description": "The issue key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_issue.key"
+        }
+      ],
+      "dependencies": [
+        "assign_issue"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/issue/{{issue_key}}?fields=status",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "fields.status.statusCategory.key": "indeterminate"
+        }
+      },
+      "reward_on_success": 3.0,
+      "penalty_on_failure": -0.5
+    }
+  ],
+  "reward_definition": {
+    "type": "dense",
+    "success_reward": 10.0,
+    "failure_penalty": -1.0,
+    "step_penalty": -0.01,
+    "progress_rewards": {
+      "assign_issue": 2.0,
+      "transition_to_in_progress": 3.0
+    }
+  },
+  "success_criteria": "Issue is assigned to the current user and status is transitioned to an in-progress state"
+}

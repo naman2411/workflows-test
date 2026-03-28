@@ -1,0 +1,154 @@
+{
+  "name": "create_project_and_first_issue",
+  "display_name": "Create Project and First Issue",
+  "description": "Initialize a new Jira project and create the first issue to start tracking work. This is the foundational workflow for any team getting started with Jira.",
+  "difficulty": "beginner",
+  "category": "single",
+  "user_story": "As a project manager, I want to create a new project and add my first task so that I can start organizing my team's work in Jira.",
+  "input_parameters": [
+    {
+      "name": "project_name",
+      "description": "Name of the new project",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Marketing Campaign 2024",
+        "Product Launch",
+        "Website Redesign"
+      ]
+    },
+    {
+      "name": "project_key",
+      "description": "Unique project key (2-10 uppercase letters)",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "pattern": "[A-Z]{3,5}",
+      "sample_values": [
+        "MARK",
+        "PROD",
+        "WEB"
+      ]
+    },
+    {
+      "name": "issue_summary",
+      "description": "Summary of the first issue",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Set up project structure",
+        "Define project goals",
+        "Create initial backlog"
+      ]
+    }
+  ],
+  "setup_steps": [],
+  "tasks": [
+    {
+      "id": "create_project",
+      "name": "Create New Project",
+      "description": "Create a new Jira project with the specified name and key",
+      "intent": "Initialize a project workspace for the team",
+      "api_operations": [
+        "POST /rest/api/3/project"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "{{project_key}}",
+        "name": "{{project_name}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "project_name",
+          "description": "The project name",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/project/{{project_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "key": "{{project_key}}"
+        }
+      },
+      "reward_on_success": 3.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "create_first_issue",
+      "name": "Create First Issue",
+      "description": "Create the first issue in the newly created project",
+      "intent": "Add an initial work item to start tracking tasks",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{issue_summary}}",
+          "issuetype": {
+            "name": "Task"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        },
+        {
+          "name": "issue_summary",
+          "description": "The issue summary",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [
+        "create_project"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.3
+    }
+  ],
+  "reward_definition": {
+    "type": "sparse",
+    "success_reward": 10.0,
+    "failure_penalty": -1.0,
+    "step_penalty": -0.01
+  },
+  "success_criteria": "Project exists with the specified key and contains at least one issue"
+}

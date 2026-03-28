@@ -1,0 +1,308 @@
+{
+  "name": "create_epic_with_stories",
+  "display_name": "Create Epic with Child Stories",
+  "description": "Create an epic to represent a large body of work and break it down into multiple child stories. This demonstrates hierarchical work planning.",
+  "difficulty": "intermediate",
+  "category": "single",
+  "user_story": "As a product manager, I want to create an epic and break it into stories so that I can organize a large feature into manageable pieces.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "epic_summary",
+      "description": "Summary of the epic",
+      "type": "string",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        "Launch Mobile App",
+        "Implement User Authentication",
+        "Build Reporting Dashboard"
+      ]
+    },
+    {
+      "name": "story_summaries",
+      "description": "List of story summaries",
+      "type": "array",
+      "required": true,
+      "source": "random",
+      "sample_values": [
+        [
+          "Design login screen",
+          "Implement OAuth",
+          "Add password reset"
+        ],
+        [
+          "Create wireframes",
+          "Develop API endpoints",
+          "Write unit tests"
+        ]
+      ]
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for the epic workflow",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "EPIC{{uuid}}",
+        "name": "Epic Test Project {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "create_epic",
+      "name": "Create Epic",
+      "description": "Create an epic to represent the large body of work",
+      "intent": "Create a parent epic for organizing related stories",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{epic_summary}}",
+          "issuetype": {
+            "name": "Epic"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_summary",
+          "description": "The epic summary",
+          "type": "string",
+          "required": true,
+          "source": "workflow"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=project={{project_key}}+AND+type=Epic",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.4
+    },
+    {
+      "id": "create_story_1",
+      "name": "Create First Story",
+      "description": "Create the first story under the epic",
+      "intent": "Add a child story to the epic",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{story_summaries[0]}}",
+          "issuetype": {
+            "name": "Story"
+          },
+          "parent": {
+            "key": "{{epic_key}}"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_key",
+          "description": "The epic key from previous task",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_epic.key"
+        }
+      ],
+      "dependencies": [
+        "create_epic"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=parent={{epic_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 1
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "create_story_2",
+      "name": "Create Second Story",
+      "description": "Create the second story under the epic",
+      "intent": "Add another child story to the epic",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{story_summaries[1]}}",
+          "issuetype": {
+            "name": "Story"
+          },
+          "parent": {
+            "key": "{{epic_key}}"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_key",
+          "description": "The epic key from previous task",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_epic.key"
+        }
+      ],
+      "dependencies": [
+        "create_epic"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=parent={{epic_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 2
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    },
+    {
+      "id": "create_story_3",
+      "name": "Create Third Story",
+      "description": "Create the third story under the epic",
+      "intent": "Complete the epic breakdown with a third story",
+      "api_operations": [
+        "POST /rest/api/3/issue"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "{{story_summaries[2]}}",
+          "issuetype": {
+            "name": "Story"
+          },
+          "parent": {
+            "key": "{{epic_key}}"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        },
+        {
+          "name": "epic_key",
+          "description": "The epic key from previous task",
+          "type": "string",
+          "required": true,
+          "source": "task",
+          "task_ref": "create_epic.key"
+        }
+      ],
+      "dependencies": [
+        "create_epic"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search?jql=parent={{epic_key}}",
+        "api_method": "GET",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 3
+        }
+      },
+      "reward_on_success": 1.5,
+      "penalty_on_failure": -0.3
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -1.5,
+    "step_penalty": -0.02,
+    "progress_rewards": {
+      "create_epic": 2.0,
+      "create_story_1": 1.5,
+      "create_story_2": 1.5,
+      "create_story_3": 1.5
+    }
+  },
+  "success_criteria": "Epic exists with exactly 3 child stories linked to it"
+}

@@ -1,0 +1,453 @@
+{
+  "name": "jql_search_and_bulk_update",
+  "display_name": "JQL Search and Bulk Update",
+  "description": "Use JQL to search for issues matching specific criteria (e.g., unassigned bugs), then perform a bulk update to assign them and change their priority. This demonstrates advanced querying and bulk operations.",
+  "difficulty": "advanced",
+  "category": "single",
+  "user_story": "As a project manager, I want to find all unassigned bugs and bulk assign them with high priority so that they get addressed quickly.",
+  "input_parameters": [
+    {
+      "name": "project_key",
+      "description": "The project key",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_project.key"
+    },
+    {
+      "name": "assignee_account_id",
+      "description": "Account ID to bulk assign to",
+      "type": "string",
+      "required": true,
+      "source": "setup",
+      "setup_step_ref": "create_user.accountId"
+    }
+  ],
+  "setup_steps": [
+    {
+      "id": "create_project",
+      "name": "Create test project",
+      "description": "Creates a project for bulk operations",
+      "method": "POST",
+      "endpoint": "/rest/api/3/project",
+      "parameters": {
+        "key": "BULK{{uuid}}",
+        "name": "Bulk Operations {{uuid}}",
+        "projectTypeKey": "software",
+        "leadAccountId": "{{current_user_id}}"
+      },
+      "extract_outputs": {
+        "project_id": "id",
+        "key": "key"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/project/{{key}}"
+    },
+    {
+      "id": "create_user",
+      "name": "Create test user",
+      "description": "Creates a user for bulk assignment",
+      "method": "POST",
+      "endpoint": "/rest/api/3/user",
+      "parameters": {
+        "emailAddress": "bulk-{{uuid}}@example.com",
+        "displayName": "Bulk Assignee"
+      },
+      "extract_outputs": {
+        "accountId": "accountId"
+      },
+      "depends_on": [],
+      "teardown_method": "DELETE",
+      "teardown_endpoint": "/rest/api/3/user?accountId={{accountId}}"
+    },
+    {
+      "id": "create_bug_1",
+      "name": "Create bug 1",
+      "description": "Creates unassigned bug issue 1",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 1",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_1": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_2",
+      "name": "Create bug 2",
+      "description": "Creates unassigned bug issue 2",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 2",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_2": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_3",
+      "name": "Create bug 3",
+      "description": "Creates unassigned bug issue 3",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 3",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_3": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_4",
+      "name": "Create bug 4",
+      "description": "Creates unassigned bug issue 4",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 4",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_4": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_5",
+      "name": "Create bug 5",
+      "description": "Creates unassigned bug issue 5",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 5",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_5": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_6",
+      "name": "Create bug 6",
+      "description": "Creates unassigned bug issue 6",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 6",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_6": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_7",
+      "name": "Create bug 7",
+      "description": "Creates unassigned bug issue 7",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 7",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_7": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_8",
+      "name": "Create bug 8",
+      "description": "Creates unassigned bug issue 8",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 8",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_8": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_9",
+      "name": "Create bug 9",
+      "description": "Creates unassigned bug issue 9",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 9",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_9": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    },
+    {
+      "id": "create_bug_10",
+      "name": "Create bug 10",
+      "description": "Creates unassigned bug issue 10",
+      "method": "POST",
+      "endpoint": "/rest/api/3/issue",
+      "parameters": {
+        "fields": {
+          "project": {
+            "key": "{{project_key}}"
+          },
+          "summary": "Bug 10",
+          "issuetype": {
+            "name": "Bug"
+          }
+        }
+      },
+      "extract_outputs": {
+        "issue_key_10": "key"
+      },
+      "depends_on": [
+        "create_project"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "search_unassigned_bugs",
+      "name": "Search for Unassigned Bugs with JQL",
+      "description": "Use JQL to find all unassigned bugs in the project",
+      "intent": "Identify bugs that need assignment",
+      "api_operations": [
+        "POST /rest/api/3/search/jql"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/search/jql",
+      "parameters": {
+        "jql": "project={{project_key}} AND type=Bug AND assignee is EMPTY",
+        "fields": [
+          "key",
+          "summary"
+        ]
+      },
+      "input_parameters": [
+        {
+          "name": "project_key",
+          "description": "The project key",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_project.key"
+        }
+      ],
+      "dependencies": [],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search/jql",
+        "api_method": "POST",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 10
+        }
+      },
+      "reward_on_success": 2.0,
+      "penalty_on_failure": -0.5
+    },
+    {
+      "id": "bulk_assign_bugs",
+      "name": "Bulk Assign Bugs",
+      "description": "Perform bulk edit to assign all found bugs to a user",
+      "intent": "Assign all unassigned bugs at once",
+      "api_operations": [
+        "POST /rest/api/3/bulk/issues/fields"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/bulk/issues/fields",
+      "parameters": {
+        "issueIds": "{{issue_ids}}",
+        "fields": {
+          "assignee": {
+            "accountId": "{{assignee_account_id}}"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_ids",
+          "description": "Array of issue IDs from search results",
+          "type": "array",
+          "required": true,
+          "source": "task",
+          "task_ref": "search_unassigned_bugs.issues[*].id"
+        },
+        {
+          "name": "assignee_account_id",
+          "description": "The assignee account ID",
+          "type": "string",
+          "required": true,
+          "source": "setup",
+          "setup_step_ref": "create_user.accountId"
+        }
+      ],
+      "dependencies": [
+        "search_unassigned_bugs"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search/jql",
+        "api_method": "POST",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 10
+        }
+      },
+      "reward_on_success": 3.0,
+      "penalty_on_failure": -0.8
+    },
+    {
+      "id": "bulk_update_priority",
+      "name": "Bulk Update Priority to High",
+      "description": "Perform bulk edit to set priority to High for all bugs",
+      "intent": "Prioritize all bugs for quick resolution",
+      "api_operations": [
+        "POST /rest/api/3/bulk/issues/fields"
+      ],
+      "method": "POST",
+      "endpoint": "/rest/api/3/bulk/issues/fields",
+      "parameters": {
+        "issueIds": "{{issue_ids}}",
+        "fields": {
+          "priority": {
+            "name": "High"
+          }
+        }
+      },
+      "input_parameters": [
+        {
+          "name": "issue_ids",
+          "description": "Array of issue IDs from search results",
+          "type": "array",
+          "required": true,
+          "source": "task",
+          "task_ref": "search_unassigned_bugs.issues[*].id"
+        }
+      ],
+      "dependencies": [
+        "bulk_assign_bugs"
+      ],
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "/rest/api/3/search/jql",
+        "api_method": "POST",
+        "expected_status": 200,
+        "expected_response": {
+          "total": 10
+        }
+      },
+      "reward_on_success": 2.5,
+      "penalty_on_failure": -0.6
+    }
+  ],
+  "reward_definition": {
+    "type": "shaped",
+    "success_reward": 10.0,
+    "failure_penalty": -2.5,
+    "step_penalty": -0.03,
+    "progress_rewards": {
+      "search_unassigned_bugs": 2.0,
+      "bulk_assign_bugs": 3.0,
+      "bulk_update_priority": 2.5
+    }
+  },
+  "success_criteria": "JQL search finds 10 unassigned bugs, all bugs are bulk assigned to the user, and all bugs have High priority"
+}

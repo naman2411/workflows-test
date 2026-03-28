@@ -1,0 +1,63 @@
+{
+  "id": "jira2_example",
+  "name": "Jira2 Example Workflow - TEMPLATE",
+  "description": "\u26a0\ufe0f TEMPLATE ONLY - Replace with real Jira2 API endpoints before training",
+  "category": "example",
+  "difficulty": "beginner",
+  "estimated_steps": 2,
+  "_comment": "This is an auto-generated template. Replace /api/v1/items with your actual API endpoints.",
+  "tasks": [
+    {
+      "id": "task_1",
+      "name": "Example Task 1 - Replace Me",
+      "description": "TEMPLATE: Replace this task with your actual Jira2 API workflow",
+      "intent": "Demonstrate basic API usage - CUSTOMIZE THIS",
+      "api_operations": [
+        "GET /api/v1/items"
+      ],
+      "parameters": {},
+      "dependencies": [],
+      "hints": {
+        "operation": "GET operation example",
+        "note": "Customize this for your API"
+      },
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "GET /items",
+        "expected_response": {}
+      }
+    },
+    {
+      "id": "task_2",
+      "name": "Example Task 2",
+      "description": "Second example task for Jira2",
+      "intent": "Demonstrate resource creation",
+      "api_operations": [
+        "POST /items"
+      ],
+      "parameters": {
+        "name": "example-item"
+      },
+      "dependencies": [
+        "task_1"
+      ],
+      "hints": {
+        "operation": "POST operation example",
+        "required_fields": [
+          "name"
+        ]
+      },
+      "verifier": {
+        "type": "api_check",
+        "api_endpoint": "GET /items",
+        "expected_response": {}
+      }
+    }
+  ],
+  "setup_config": {
+    "description": "No special setup needed"
+  },
+  "teardown_config": {
+    "cleanup_resources": true
+  }
+}
